@@ -23,17 +23,25 @@ button{border:0;background:#eee;color:#111;width:44px;height:44px;border-radius:
 .error{color:#f0a0a0;font-size:12px;margin:10px 4px 0}.history{margin-top:44px}.history-head{display:flex;justify-content:space-between;color:var(--muted);font-size:10px;letter-spacing:.16em;margin-bottom:12px}
 ul{list-style:none;padding:0;margin:0}li{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);min-height:56px;font-size:13px}
 .date{color:var(--muted);flex:1}.amt{font-variant-numeric:tabular-nums}li button{width:34px;height:34px;background:transparent;color:#888;font-size:17px}.reset{width:auto;height:40px;padding:0 14px;margin-top:18px;border:1px solid #444;background:transparent;color:#bbb;border-radius:11px;font-size:12px}
-footer{margin:auto 0 0;padding-top:72px;text-align:center;color:#777;font-size:11px;line-height:1.6}
+footer{margin:auto 0 0;padding-top:72px;text-align:center;color:#777;font-size:11px;line-height:1.6}.navbtn{width:100%;height:44px;margin-bottom:8px;background:#202020;color:#eee;border:1px solid #383838;border-radius:12px;font-size:12px;letter-spacing:.03em}.backbtn{width:auto;height:40px;padding:0 14px;background:#202020;color:#eee;border:1px solid #383838;border-radius:11px;font-size:12px}.savehero{text-align:center;padding:38px 0 22px}.savehero .total{margin-top:14px}.savehint,.saveintro{color:var(--muted);font-size:12px;text-align:center}.saveintro{line-height:1.5;margin:10px 0 20px}.savings-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding-bottom:30px}.savingbox{width:100%;height:auto;aspect-ratio:1;border:1px solid #383838;background:#1c1c1c;color:#eee;border-radius:10px;font-size:14px;font-weight:600;position:relative}.savingbox.done{background:#292929;color:#777;text-decoration:line-through;border-color:#555}.savingbox.done:after{content:"✓";position:absolute;right:4px;top:1px;font-size:9px;color:#aaa}
 details{margin-top:10px}summary{cursor:pointer;list-style:none}details p{color:#999;text-align:left}
 @media(min-width:600px){.hero{padding-top:180px}}
 </style>
 </head>
 <body>
 <main>
-<section class="hero"><h1>TOTAL EXPENSES</h1><p class="total" id="total" aria-live="polite">₹0</p></section>
+<button class="navbtn" id="savingsOpen" type="button">365-Day Savings Challenge →</button>
+<section class="hero" id="expensePage"><h1>TOTAL EXPENSES</h1><p class="total" id="total" aria-live="polite">₹0</p></section>
 <form id="form"><div class="entry"><input id="amount" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="Add next expense" aria-label="Add next expense"><button type="submit" aria-label="Add expense">+</button></div><p class="error" id="error" role="alert"></p></form>
 <section class="history" id="history" hidden><div class="history-head"><span>MONTH-WISE TOTALS</span><span id="count"></span></div><ul id="list"></ul><button class="reset" id="reset" type="button">Reset this month</button></section>
 <footer><div>Only on this device. Just your expenses.</div><details><summary>About your data</summary><p>Expenses are stored in this browser on this device. There is no account or cloud backup. Clearing browser site data removes saved expenses. Use the same Home Screen app each time.</p></details><details><summary>Install on iPhone</summary><p>Open this page in Safari, tap Share, choose Add to Home Screen, enable Open as Web App if shown, then tap Add.</p></details></footer>
+</section>
+<section id="savingsPage" hidden>
+  <button class="backbtn" id="savingsBack" type="button">← Back to expenses</button>
+  <section class="savehero"><h1>TOTAL SAVINGS</h1><p class="total" id="savingsTotal">₹0</p><p class="savehint" id="savingsCount">0 of 365 boxes completed</p></section>
+  <p class="saveintro">Choose a box and save that amount in rupees. Each box can be completed once.</p>
+  <div class="savings-grid" id="savingsGrid" aria-label="365 savings boxes"></div>
+</section>
 </main>
 <script>
 const KEY='expense.entries.v1';const $=id=>document.getElementById(id);
@@ -45,6 +53,12 @@ function monthKey(d){let x=new Date(d);return x.getFullYear()+'-'+String(x.getMo
 function monthLabel(key){let [y,m]=key.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'})}
 function render(){let entries=load(),now=new Date(),current=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');let totals={};entries.forEach(e=>{let k=monthKey(e.date);totals[k]=(totals[k]||0)+e.paise});$('total').textContent=money(totals[current]||0);let months=Object.keys(totals).sort((a,b)=>b.localeCompare(a));$('history').hidden=!months.length;$('count').textContent=months.length+' '+(months.length===1?'month':'months');$('list').replaceChildren();months.forEach(k=>{let li=document.createElement('li'),label=document.createElement('span'),amt=document.createElement('span');label.className='date';label.textContent=monthLabel(k)+(k===current?' · Current':'');amt.className='amt';amt.textContent=money(totals[k]);li.append(label,amt);$('list').append(li)});$('reset').hidden=!(totals[current]>0)}
 $('reset').addEventListener('click',()=>{let now=new Date(),current=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');if(!confirm('Reset this month? This will permanently delete all expenses recorded in '+monthLabel(current)+'. Previous months will be kept.'))return;save(load().filter(e=>monthKey(e.date)!==current));render()});
+const SAVINGS_KEY='expense.savings365.v1';
+function loadSavings(){try{let x=JSON.parse(localStorage.getItem(SAVINGS_KEY)||'[]');return Array.isArray(x)?x.filter(n=>Number.isInteger(n)&&n>=1&&n<=365):[]}catch{return []}}
+function saveSavings(x){localStorage.setItem(SAVINGS_KEY,JSON.stringify(x))}
+function renderSavings(){let done=loadSavings(),total=done.reduce((s,n)=>s+n,0);$('savingsTotal').textContent=money(total*100);$('savingsCount').textContent=done.length+' of 365 boxes completed · '+(365-done.length)+' remaining';let grid=$('savingsGrid');grid.replaceChildren();for(let n=1;n<=365;n++){let b=document.createElement('button');b.type='button';b.className='savingbox'+(done.includes(n)?' done':'');b.textContent=n;b.setAttribute('aria-label','Box '+n+(done.includes(n)?', completed':' , save ₹'+n));b.setAttribute('aria-pressed',String(done.includes(n)));b.disabled=done.includes(n);b.addEventListener('click',()=>{let current=loadSavings();if(current.includes(n))return;current.push(n);current.sort((a,b)=>a-b);try{saveSavings(current);renderSavings()}catch{alert('Could not save this box. Check available browser storage.')}});grid.append(b)}}
+function showSavings(show){$('expensePage').hidden=show;$('savingsPage').hidden=!show;$('savingsOpen').hidden=show;if(show)renderSavings();window.scrollTo(0,0)}
+$('savingsOpen').addEventListener('click',()=>showSavings(true));$('savingsBack').addEventListener('click',()=>showSavings(false));
 $('form').addEventListener('submit',e=>{e.preventDefault();let paise=parse($('amount').value);if(paise===null){$('error').textContent='Enter an amount greater than ₹0 (up to 2 decimal places).';return}let entries=load();entries.unshift({id:crypto.randomUUID(),paise,date:new Date().toISOString()});try{save(entries);$('amount').value='';$('error').textContent='';render();$('amount').focus()}catch{$('error').textContent='Could not save. Check browser storage and try again.'}});render();
 </script>
 </body></html>
