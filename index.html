@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Expense">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Expense</title>
+<style>
+:root{color-scheme:dark;--bg:#101010;--panel:#1c1c1c;--line:#303030;--muted:#929292;--white:#f4f4f4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{min-height:100svh;max-width:440px;margin:auto;padding:calc(env(safe-area-inset-top) + 24px) 26px calc(env(safe-area-inset-bottom) + 24px);display:flex;flex-direction:column}
+.hero{padding-top:clamp(110px,22svh,210px);text-align:center}
+h1{font-size:10px;letter-spacing:.22em;font-weight:600;color:var(--muted);margin:0}
+.total{font-size:clamp(42px,12vw,62px);letter-spacing:-.06em;font-weight:500;margin:20px 0 0;font-variant-numeric:tabular-nums}
+form{margin-top:60px}.entry{height:62px;border:1px solid #3a3a3a;background:var(--panel);border-radius:16px;display:flex;align-items:center;padding:0 9px 0 18px}
+input{min-width:0;flex:1;border:0;outline:0;background:transparent;color:var(--white);font-size:16px}input::placeholder{color:#777}
+button{border:0;background:#eee;color:#111;width:44px;height:44px;border-radius:12px;font-size:25px;line-height:1;cursor:pointer}
+.error{color:#f0a0a0;font-size:12px;margin:10px 4px 0}.history{margin-top:44px}.history-head{display:flex;justify-content:space-between;color:var(--muted);font-size:10px;letter-spacing:.16em;margin-bottom:12px}
+ul{list-style:none;padding:0;margin:0}li{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);min-height:56px;font-size:13px}
+.date{color:var(--muted);flex:1}.amt{font-variant-numeric:tabular-nums}li button{width:34px;height:34px;background:transparent;color:#888;font-size:17px}
+footer{margin:auto 0 0;padding-top:72px;text-align:center;color:#777;font-size:11px;line-height:1.6}
+details{margin-top:10px}summary{cursor:pointer;list-style:none}details p{color:#999;text-align:left}
+@media(min-width:600px){.hero{padding-top:180px}}
+</style>
+</head>
+<body>
+<main>
+<section class="hero"><h1>TOTAL EXPENSES</h1><p class="total" id="total" aria-live="polite">₹0</p></section>
+<form id="form"><div class="entry"><input id="amount" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="Add next expense" aria-label="Add next expense"><button type="submit" aria-label="Add expense">+</button></div><p class="error" id="error" role="alert"></p></form>
+<section class="history" id="history" hidden><div class="history-head"><span>HISTORY</span><span id="count"></span></div><ul id="list"></ul></section>
+<footer><div>Only on this device. Just your expenses.</div><details><summary>About your data</summary><p>Expenses are stored in this browser on this device. There is no account or cloud backup. Clearing browser site data removes saved expenses. Use the same Home Screen app each time.</p></details><details><summary>Install on iPhone</summary><p>Open this page in Safari, tap Share, choose Add to Home Screen, enable Open as Web App if shown, then tap Add.</p></details></footer>
+</main>
+<script>
+const KEY='expense.entries.v1';const $=id=>document.getElementById(id);
+const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:n%100?2:0}).format(n/100);
+const parse=s=>{s=s.trim();if(!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(s))return null;let [a='0',b='']=s.split('.');let n=Number(a)*100+Number(b.padEnd(2,'0'));return Number.isSafeInteger(n)&&n>0?n:null};
+function load(){try{let x=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(x)?x:[]}catch{return []}}
+function save(x){localStorage.setItem(KEY,JSON.stringify(x))}
+function render(){let entries=load(),now=new Date();let total=entries.reduce((s,e)=>{let d=new Date(e.date);return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()?s+e.paise:s},0);$('total').textContent=money(total);$('history').hidden=!entries.length;$('count').textContent=entries.length+' '+(entries.length===1?'entry':'entries');$('list').replaceChildren();entries.sort((a,b)=>b.date.localeCompare(a.date)).forEach(e=>{let li=document.createElement('li'),date=document.createElement('span'),amt=document.createElement('span'),del=document.createElement('button');date.className='date';date.textContent=new Date(e.date).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});amt.className='amt';amt.textContent=money(e.paise);del.type='button';del.textContent='×';del.setAttribute('aria-label','Delete '+money(e.paise)+' expense');del.onclick=()=>{save(load().filter(x=>x.id!==e.id));render()};li.append(date,amt,del);$('list').append(li)})}
+$('form').addEventListener('submit',e=>{e.preventDefault();let paise=parse($('amount').value);if(paise===null){$('error').textContent='Enter an amount greater than ₹0 (up to 2 decimal places).';return}let entries=load();entries.unshift({id:crypto.randomUUID(),paise,date:new Date().toISOString()});try{save(entries);$('amount').value='';$('error').textContent='';render();$('amount').focus()}catch{$('error').textContent='Could not save. Check browser storage and try again.'}});render();
+</script>
+</body></html>
